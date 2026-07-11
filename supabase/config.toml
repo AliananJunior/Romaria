@@ -7,6 +7,10 @@ verify_jwt = false
 
 [functions.expira-hold]
 verify_jwt = false
-# libera assento de hold vencido a cada 2 min — TTL do hold é 15 min, então
-# esse intervalo é folgado e barato
-schedule = "*/2 * * * *"
+# Agendamento (a cada 2 min): NÃO fica no config.toml — o CLI atual não aceita a
+# chave `schedule` aqui e o `supabase db push` quebra. Agende de um destes jeitos:
+#   • Dashboard → Edge Functions → a função → Cron (*/2 * * * *); ou
+#   • pg_cron chamando direto a RPC do banco `expira_holds()`:
+#       create extension if not exists pg_cron;
+#       select cron.schedule('expira-holds','*/2 * * * *',$$ select expira_holds(); $$);
+# TTL do hold é 15 min, então 2 min de intervalo é folgado e barato.
