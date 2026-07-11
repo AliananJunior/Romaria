@@ -1,0 +1,18 @@
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  /* Sagrado Moderno: fundo branco quase absoluto, respiro alto */
+  --fundo: #fbfcfe;
+}
+
+body {
+  background: var(--fundo);
+  color: #1a2233;
+}
+
+/* filete dourado — o "detalhe" da paleta, usado com conta-gotas em títulos e selos */
+.filete-dourado {
+  border-bottom: 2px solid theme("colors.dourado.400");
+}

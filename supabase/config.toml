@@ -1,0 +1,12 @@
+project_id = "romaria"
+
+[functions.mp-webhook]
+# webhook do MP precisa entrar SEM o JWT do Supabase — quem autentica é a
+# assinatura x-signature validada dentro da função
+verify_jwt = false
+
+[functions.expira-hold]
+verify_jwt = false
+# libera assento de hold vencido a cada 2 min — TTL do hold é 15 min, então
+# esse intervalo é folgado e barato
+schedule = "*/2 * * * *"

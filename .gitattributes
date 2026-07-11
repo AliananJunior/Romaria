@@ -1,0 +1,8 @@
+# Normaliza quebras de linha: repositório em LF, o git converte no checkout de cada SO.
+* text=auto eol=lf
+
+# Lockfile e binários não devem sofrer conversão.
+pnpm-lock.yaml -text
+*.png binary
+*.jpg binary
+*.ico binary
