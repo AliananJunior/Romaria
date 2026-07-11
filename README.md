@@ -19,8 +19,10 @@ cinema e pagamento via Mercado Pago. Next.js (App Router) + TypeScript + Supabas
 
 ```
 app/            rotas (excursoes, excursao/[id], checkout, minhas-reservas, admin, auth)
+                admin/configuracoes → tela de chaves de API (grava .env.local, fora do git)
 components/     MapaAssentos, ResumoPagamento, ui (estados/toast/botao), admin, checkout
-lib/            supabase clients, mercadopago, ledger, holds, reservas, types
+lib/            supabase clients, mercadopago, ledger, holds, reservas, types, config-local
+scripts/        setup-env.mjs → `pnpm setup` interativo que grava o .env
 supabase/
   migrations/   0001 schema · 0002 funções/RPC · 0003 RLS
   functions/    mp-webhook (idempotente) · expira-hold (agendada)
@@ -35,18 +37,84 @@ supabase/
 4. Paga a **entrada** no Mercado Pago; o webhook confirma o assento.
 5. Hold não pago expira sozinho (`expira-hold` a cada 2 min) e libera o lugar.
 
-## Rodando
+## Rodando do zero (máquina limpa)
+
+Pré-requisitos: **Node 20+** e **pnpm** (`npm i -g pnpm`).
+
+### 1. Dependências
 
 ```bash
 pnpm install
-cp .env.example .env          # preencher chaves Supabase + Mercado Pago
-supabase start && supabase db reset   # aplica migrations + seed
-pnpm dev
-pnpm test                     # testes do domínio (ledger/holds)
 ```
 
-Para admin, setar a claim no usuário (via painel Supabase → Auth):
-`app_metadata = { "role": "admin" }`.
+### 2. Segredos (nunca vão pro código)
+
+As chaves ficam num `.env` **local**, que o `.gitignore` já ignora — nada de segredo
+entra no git. Rode o setup interativo, que pergunta cada valor e escreve o `.env`:
+
+```bash
+pnpm setup
+```
+
+> Enter em branco mantém o valor atual; segredos não são reexibidos no terminal.
+> Dá pra pular chaves e preencher depois — é só rodar `pnpm setup` de novo.
+
+Alternativa por interface: suba o app (passo 4) e vá em **/admin/configuracoes** —
+a tela grava em `.env.local` (também fora do git). Vale após reiniciar o `pnpm dev`.
+
+O que você precisa ter em mãos:
+
+| Chave | Onde pega |
+|---|---|
+| `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, `SUPABASE_SERVICE_ROLE_KEY` | Supabase → Project Settings → API |
+| `MERCADO_PAGO_ACCESS_TOKEN`, `MERCADO_PAGO_WEBHOOK_SECRET` | Mercado Pago → Suas integrações |
+| `NEXT_PUBLIC_SITE_URL` | `http://localhost:3000` em dev |
+
+### 3. Banco (migrations + seed)
+
+Escolha **uma** das rotas:
+
+**A) Supabase local (precisa de Docker).** Reproduz o stack inteiro e roda o seed sozinho:
+
+```bash
+supabase start                # sobe Postgres/Auth/Storage em containers (requer Docker Desktop)
+supabase db reset             # aplica migrations 0001–0003 + supabase/seed.sql
+```
+
+**B) Supabase na nuvem (sem Docker).** Crie um projeto em supabase.com, ponha as chaves
+no `.env` (passo 2) e aplique as migrations no banco remoto:
+
+```bash
+supabase link --project-ref <ref-do-projeto>
+supabase db push              # aplica as migrations em supabase/migrations
+```
+
+O seed (`supabase/seed.sql`) é opcional na nuvem — cole o conteúdo no **SQL Editor** do
+painel se quiser os dados de exemplo (uma excursão + ônibus + assentos).
+
+### 4. Subir o app
+
+```bash
+pnpm dev            # http://localhost:3000  (a raiz redireciona pra /excursoes)
+pnpm test           # testes do domínio (ledger/holds)
+```
+
+Comandos úteis: `pnpm build` (produção), `pnpm typecheck`, `pnpm lint`.
+
+### 5. Admin
+
+Setar a claim no usuário (painel Supabase → Auth → o usuário):
+`app_metadata = { "role": "admin" }`. Depois acesse **/admin**.
+
+## Segredos — como este projeto lida
+
+- Todo segredo é lido de `process.env` no código — **nunca** hardcoded.
+- `.env` e `.env*.local` estão no `.gitignore` desde o primeiro commit; só o
+  `.env.example` (com as chaves **em branco**) vai pro repositório.
+- `pnpm setup` grava o `.env`; a tela **/admin/configuracoes** grava o `.env.local`.
+  Em produção, use as variáveis de ambiente do host (ex.: Vercel → Environment Variables).
+- Se algum segredo já tiver entrado num commit, troque a chave: no histórico do git
+  ela não some só apagando o arquivo.
 
 ## Pontos sensíveis (marcados como `TODO` no código)
 
